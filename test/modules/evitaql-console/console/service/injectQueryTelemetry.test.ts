@@ -7,11 +7,13 @@ import {
 import { minifyEvitaQL } from '@/modules/code-editor/service/formatEvitaQL'
 
 /**
- * The returned query must stay valid evitaQL — the minifier throws on any syntax error.
+ * The returned query must stay valid evitaQL — the minifier throws on any syntax error. The grammar of
+ * `@lukashornych/codemirror-lang-evitaql` 1.5.x does not know `plan()` yet, so the copy that is checked carries
+ * a bare `queryTelemetry()` instead of the injected requirement.
  */
 function injectValid(query: string): string {
     const injected: string = injectQueryTelemetry(query)
-    expect(() => minifyEvitaQL(injected)).not.toThrow()
+    expect(() => minifyEvitaQL(injected.replace('queryTelemetry(plan())', 'queryTelemetry()'))).not.toThrow()
     return injected
 }
 
@@ -31,7 +33,7 @@ describe('evitaQL query telemetry injector', () => {
                 '  collection(\'Product\'),\n' +
                 '  filterBy(entityPrimaryKeyInSet(108310, 108313, 108315), entityLocaleEquals(\'en\'), priceInCurrency(\'EUR\'), priceInPriceLists(\'basic\')),\n' +
                 '  require(\n' +
-                '    entityFetch(attributeContent(\'code\', \'name\'), priceContentRespectingFilter(), referenceContent(\'brand\', entityFetch(attributeContent(\'code\')))), queryTelemetry(PLAN)\n' +
+                '    entityFetch(attributeContent(\'code\', \'name\'), priceContentRespectingFilter(), referenceContent(\'brand\', entityFetch(attributeContent(\'code\')))), queryTelemetry(plan())\n' +
                 '  )\n' +
                 ')'
             )
@@ -43,7 +45,7 @@ describe('evitaQL query telemetry injector', () => {
                 'orderBy(attributeNatural(\'code\', ASC)), require(page(1, 20)))'
             expect(injectValid(query)).toEqual(
                 'query(collection(\'Product\'), filterBy(referenceHaving(\'brand\', entityHaving(attributeEquals(\'code\', \'apple\'))), entityLocaleEquals(\'en\')), ' +
-                'orderBy(attributeNatural(\'code\', ASC)), require(page(1, 20), queryTelemetry(PLAN)))'
+                'orderBy(attributeNatural(\'code\', ASC)), require(page(1, 20), queryTelemetry(plan())))'
             )
         })
 
@@ -62,7 +64,7 @@ describe('evitaQL query telemetry injector', () => {
                 '  )\n' +
                 ')'
             expect(injectValid(query)).toContain(
-                '    hierarchyOfReference(\'categories\', fromRoot(\'megaMenu\', stopAt(distance(2)))), queryTelemetry(PLAN)\n' +
+                '    hierarchyOfReference(\'categories\', fromRoot(\'megaMenu\', stopAt(distance(2)))), queryTelemetry(plan())\n' +
                 '  )\n' +
                 ')'
             )
@@ -75,13 +77,13 @@ describe('evitaQL query telemetry injector', () => {
             expect(injectValid(query)).toEqual(
                 'query(collection(\'Product\'), filterBy(attributeStartsWith(\'code\', \'apple\'), referenceHaving(\'brand\', entityPrimaryKeyInSet(66465)), ' +
                 'hierarchyWithin(\'categories\', entityPrimaryKeyInSet(66466)), entityLocaleEquals(\'en\')), orderBy(attributeNatural(\'code\', ASC)), ' +
-                'require(queryTelemetry(PLAN)))'
+                'require(queryTelemetry(plan())))'
             )
         })
 
         test('Should add a require to a filter-only query', () => {
             expect(injectValid('query(collection(\'Product\'), filterBy(attributeEquals(\'code\', \'no-such-code-xyz\')))')).toEqual(
-                'query(collection(\'Product\'), filterBy(attributeEquals(\'code\', \'no-such-code-xyz\')), require(queryTelemetry(PLAN)))'
+                'query(collection(\'Product\'), filterBy(attributeEquals(\'code\', \'no-such-code-xyz\')), require(queryTelemetry(plan())))'
             )
         })
     })
@@ -102,7 +104,7 @@ describe('evitaQL query telemetry injector', () => {
             '  collection(\'Product\'), // the collection\n' +
             '  require(\n' +
             '    // fetch everything\n' +
-            '    entityFetch(attributeContentAll()), queryTelemetry(PLAN) // bodies\n' +
+            '    entityFetch(attributeContentAll()), queryTelemetry(plan()) // bodies\n' +
             '  )\n' +
             ')'
         )
@@ -115,27 +117,47 @@ describe('evitaQL query telemetry injector', () => {
             ')'
         expect(injectValid(query)).toEqual(
             'query(\n' +
-            '  collection(\'Product\'), require(queryTelemetry(PLAN)) // the collection\n' +
+            '  collection(\'Product\'), require(queryTelemetry(plan())) // the collection\n' +
             ')'
         )
     })
 
     test('Should handle a one-line query', () => {
         expect(injectValid('query(collection(\'Product\'),require(entityFetch()))'))
-            .toEqual('query(collection(\'Product\'),require(entityFetch(), queryTelemetry(PLAN)))')
+            .toEqual('query(collection(\'Product\'),require(entityFetch(), queryTelemetry(plan())))')
     })
 
     test('Should fill an empty require without a leading comma', () => {
         expect(injectValid('query(collection(\'Product\'), require())'))
-            .toEqual('query(collection(\'Product\'), require(queryTelemetry(PLAN)))')
+            .toEqual('query(collection(\'Product\'), require(queryTelemetry(plan())))')
     })
 
     test('Should leave a query already requesting telemetry unchanged', () => {
-        const withPlan: string = 'query(collection(\'Product\'), require(entityFetch(), queryTelemetry(PLAN)))'
+        const withPlan: string = 'query(collection(\'Product\'), require(entityFetch(), queryTelemetry(plan())))'
         expect(injectQueryTelemetry(withPlan)).toBe(withPlan)
 
         const withoutArguments: string = 'query(collection(\'Product\'), require(queryTelemetry()))'
         expect(injectQueryTelemetry(withoutArguments)).toBe(withoutArguments)
+    })
+
+    test('Should leave a query with telemetry parts the grammar does not know unchanged', () => {
+        const queries: string[] = [
+            'query(collection(\'Product\'), require(queryTelemetry(plan())))',
+            'query(collection(\'Product\'), require(queryTelemetry(plan()), page(1, 20)))',
+            'query(collection(\'Product\'), require(page(1, 20), queryTelemetry(plan()), entityFetch()))',
+            'query(\n' +
+            '  collection(\'Product\'),\n' +
+            '  require(\n' +
+            '    page(1, 20),\n' +
+            '    queryTelemetry(\n' +
+            '      plan() // formula plans\n' +
+            '    )\n' +
+            '  )\n' +
+            ')'
+        ]
+        for (const query of queries) {
+            expect(injectQueryTelemetry(query)).toBe(query)
+        }
     })
 
     test('Should be idempotent', () => {

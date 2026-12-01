@@ -65,16 +65,20 @@ export type GrpcHistogram = Message<"io.evitadb.externalApi.grpc.generated.GrpcH
   buckets: GrpcHistogram_GrpcBucket[];
 
   /**
-   * Referenced entity whose value anchors the minimum bucket of the histogram. Populated only for
-   * reference-scope histograms when an entity fetch is requested for the associated reference.
+   * Referenced entity whose value anchors the minimum bucket of the histogram. Set only on histograms computed over
+   * references, together with `maxReferencedEntity`, when both bounds resolve to referenced entities that can be
+   * loaded; otherwise both are unset. Carries the content the histogram's entity fetch requests, or only the
+   * entity's identity and standard metadata when it requests none.
    *
    * @generated from field: io.evitadb.externalApi.grpc.generated.GrpcSealedEntity minReferencedEntity = 5;
    */
   minReferencedEntity?: GrpcSealedEntity;
 
   /**
-   * Referenced entity whose value anchors the maximum bucket of the histogram. Populated only for
-   * reference-scope histograms when an entity fetch is requested for the associated reference.
+   * Referenced entity whose value anchors the maximum bucket of the histogram. Set only on histograms computed over
+   * references, together with `minReferencedEntity`, when both bounds resolve to referenced entities that can be
+   * loaded; otherwise both are unset. Carries the content the histogram's entity fetch requests, or only the
+   * entity's identity and standard metadata when it requests none.
    *
    * @generated from field: io.evitadb.externalApi.grpc.generated.GrpcSealedEntity maxReferencedEntity = 6;
    */
@@ -164,7 +168,8 @@ export type GrpcReferenceGroupStatistics = Message<"io.evitadb.externalApi.grpc.
   groupEntity?: GrpcSealedEntity;
 
   /**
-   * Contains number of distinct entities in the response that possess any reference in this group.
+   * Contains number of distinct entities of the query result, filtered without its user filter part, that possess
+   * any reference in this group.
    *
    * @generated from field: int32 count = 4;
    */
@@ -225,7 +230,8 @@ export type GrpcFacetGroupStatistics = Message<"io.evitadb.externalApi.grpc.gene
   groupEntity?: GrpcSealedEntity;
 
   /**
-   * Contains number of distinct entities in the response that possess any reference in this group.
+   * Contains number of distinct entities of the query result, filtered without its user filter part, that possess
+   * any reference in this group.
    *
    * @generated from field: int32 count = 4;
    */
@@ -275,7 +281,10 @@ export type GrpcFacetStatistics = Message<"io.evitadb.externalApi.grpc.generated
   requested: boolean;
 
   /**
-   * Contains number of distinct entities in the response that possess of this reference.
+   * Contains number of distinct entities of the query result, filtered without its user filter part, that possess
+   * this reference under the group of the statistics - or, when the query negates the group, that do not possess it
+   * under that group. A facet referenced under several groups is listed in each of them, and each entry counts only
+   * the entities referencing the facet (or, in a negated group, not referencing it) under its own group.
    *
    * @generated from field: int32 count = 4;
    */
@@ -492,7 +501,7 @@ export type GrpcQueryTelemetry = Message<"io.evitadb.externalApi.grpc.generated.
 
   /**
    * Structure of the formula this phase built or ran. Present only when the query asked for it with
-   * queryTelemetry(PLAN), and then only on the phases that own a formula: each PLANNING_FILTER_ALTERNATIVE step
+   * `queryTelemetry(plan())`, and then only on the phases that own a formula: each PLANNING_FILTER_ALTERNATIVE step
    * carries the candidate it costed - including the ones that lost - and the root carries the plan that ran.
    *
    * @generated from field: optional io.evitadb.externalApi.grpc.generated.GrpcFormulaPlan plan = 9;

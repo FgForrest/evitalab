@@ -3,7 +3,8 @@ import { List } from 'immutable'
 /**
  * One node of the formula plan a query phase was carried out with - the structural counterpart of the telemetry
  * timings. Present on the root (`OVERALL`, the executed plan) and on each eligible `PLANNING_FILTER_ALTERNATIVE`
- * step (the candidate plan) when the query asked for `queryTelemetry(PLAN)` (GraphQL: selected the `plan` field).
+ * step (the candidate plan) when the query asked for `queryTelemetry(plan())` (GraphQL:
+ * `queryTelemetry(requirements: { plan: true })`).
  *
  * The plan is a DAG transferred as a tree: a formula instance reachable by two paths is described in full once and
  * every later occurrence is a childless back-reference node with {@link refTo} set to the {@link id} of the full one.

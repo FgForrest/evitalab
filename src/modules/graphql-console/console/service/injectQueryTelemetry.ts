@@ -20,11 +20,12 @@ const extraResultsFieldName: string = 'extraResults'
 const queryTelemetryFieldName: string = 'queryTelemetry'
 
 /**
- * Complete selection of the query telemetry including the formula plans (selecting `plan` is what makes the server
- * compute them).
+ * Complete selection of the query telemetry including the formula plans. The `requirements` argument is what makes the
+ * server compute the plans, selecting `plan` alone returns `null`.
  */
 const queryTelemetrySelection: string =
-    'queryTelemetry { level operation start spentTime selfTime arguments stepsCount startedAt ' +
+    'queryTelemetry(requirements: { plan: true }) { ' +
+    'level operation start spentTime selfTime arguments stepsCount startedAt ' +
     'metrics { estimatedCardinality actualCardinality estimatedCost actualCost recordsReturned ioFetchCount ' +
     'ioFetchedSizeBytes prefetched } ' +
     'plan { level id refTo hash description estimatedCost actualCost resultCount childrenCount } }'
@@ -34,10 +35,12 @@ const queryTelemetrySelection: string =
  * the formula plans.
  *
  * Every top-level field of every operation whose name starts with `query` (the catalog API's `query<EntityType>`
- * fields, which own `extraResults`) gets `queryTelemetry { … }` in its `extraResults` selection, which is added when
- * missing. Only selections under the response keys `extraResults` / `queryTelemetry` count, because that is where the
- * result visualiser looks for the data: an aliased `extraResults` is left alone and an unaliased one is added next to
- * it. A field already selecting `queryTelemetry` is left unchanged, fragments are not inspected. A modified document
+ * fields, which own `extraResults`) gets `queryTelemetry(requirements: { plan: true }) { … }` in its `extraResults`
+ * selection, which is added when missing. The telemetry is injected under the response keys `extraResults` /
+ * `queryTelemetry`, because that is where the result visualiser looks for the data: an aliased `extraResults` without
+ * the telemetry is left alone and an unaliased one is added next to it. A field already selecting `queryTelemetry`
+ * (under any alias, in any `extraResults`) is left unchanged, because the server refuses occurrences of the field with
+ * different arguments and the user's choice of parts wins. Fragments are not inspected. A modified document
  * is re-printed, so formatting and comments of the original are not preserved; a document that already selects the
  * telemetry everywhere is returned as written. Variables are untouched.
  *
@@ -88,6 +91,15 @@ function isQueryField(selection: SelectionNode): selection is FieldNode {
 
 function injectIntoQueryField(queryField: FieldNode): FieldNode {
     const selections: readonly SelectionNode[] = queryField.selectionSet?.selections ?? []
+    // the server computes a single profile per query, so any existing telemetry selection decides its parts
+    const telemetrySelected: boolean = selections
+        .filter(selection => isField(selection, extraResultsFieldName))
+        .some(extraResults => (extraResults as FieldNode).selectionSet?.selections
+            .some(selection => isField(selection, queryTelemetryFieldName)) ?? false)
+    if (telemetrySelected) {
+        return queryField
+    }
+
     const extraResultsIndex: number = selections.findIndex(selection =>
         isFieldWithResponseKey(selection, extraResultsFieldName))
 
@@ -97,16 +109,19 @@ function injectIntoQueryField(queryField: FieldNode): FieldNode {
 
     const extraResults: FieldNode = selections[extraResultsIndex] as FieldNode
     const extraResultsSelections: readonly SelectionNode[] = extraResults.selectionSet?.selections ?? []
-    if (extraResultsSelections.some(selection => isFieldWithResponseKey(selection, queryTelemetryFieldName))) {
-        return queryField
-    }
-
     const injectedExtraResults: FieldNode = withSelections(
         extraResults,
         [...extraResultsSelections, createQueryTelemetryField()]
     )
     return withSelections(queryField, selections.map((selection, index) =>
         index === extraResultsIndex ? injectedExtraResults : selection))
+}
+
+/**
+ * Whether the selection is the field of the given name, under any alias.
+ */
+function isField(selection: SelectionNode, fieldName: string): selection is FieldNode {
+    return selection.kind === Kind.FIELD && selection.name.value === fieldName
 }
 
 /**

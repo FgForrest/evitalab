@@ -184,8 +184,8 @@ swapped into a CodeMirror compartment (plain JSON until it is loaded), so the ed
 - The language-server context is `{ root: parsedDocument, externalRefs: {} }`, built once per specification object
   and shared by all consoles (`RestConsoleService`). The package's `parseOas` is **never** called — it would parse
   the several megabytes large text again and log the whole context — and neither is `fetchOas` (bare `fetch`).
-- **Known limitations of the package (1.0.0):** no completion of enum values (e.g. `queryTelemetry`,
-  `entityLocaleEquals` offer only a placeholder), hover documentation is not implemented (documentation shows only
+- **Known limitations of the package (1.0.0):** no completion of enum values (e.g. `entityLocaleEquals` offers
+  only a placeholder), hover documentation is not implemented (documentation shows only
   in the completion info panel), and its own `autocompletion({ override })` would clash should `VQueryEditor` ever
   set an override itself. Some numeric literals are linted as wrong types.
 
@@ -253,8 +253,9 @@ any other operation it warns and runs the request plainly.
 
 `injectQueryTelemetry(body)` parses a copy of the body (a blank body is `{}`), requires a JSON object and a `require`
 that is an object when present (`QueryTelemetryInjectionError`, reason `Unparseable`, otherwise), and sets
-`require.queryTelemetry = "PLAN"` unless `queryTelemetry` is present already — then the **original text** is
-returned, so the injection is idempotent. The copy is re-serialized pretty-printed. The editor content never
+`require.queryTelemetry = { "plan": true }` unless `queryTelemetry` is present already with any value but
+`false` (`true`, `{}` or an object with parts) — then the **original text** is returned, so the injection is
+idempotent. `false` leaves the requirement out on the server, so it is replaced. The copy is re-serialized pretty-printed. The editor content never
 changes and the history records the body as written; on an injection error a `toaster.warning` is shown and the
 original body is sent.
 

@@ -95,12 +95,15 @@ threshold, count and boundary.
 
 #### Query telemetry
 
-The actionable telemetry (`selfTime`, root metrics, formula `plan`, the `queryTelemetry(PLAN)` argument) shipped
-with evitaDB 2026.3 ([evitaDB#1341](https://github.com/FgForrest/evitaDB/issues/1341)), so the supported-server floor in
-`.evitadbrc` is at least that version (see [evitaDB server — versioning](../evitadb-server.md#versioning)).
-An older server still answers the plain `queryTelemetry()` with phases and timings only (no self time, metrics or
-plan) and rejects `queryTelemetry(PLAN)` as a syntax error. The server does not vary the telemetry response by
-the `clientVersion` header.
+The actionable telemetry (`selfTime`, root metrics, formula `plan`) shipped with evitaDB 2026.3
+([evitaDB#1341](https://github.com/FgForrest/evitaDB/issues/1341)). The plan is requested with the nested part
+`queryTelemetry(plan())` (evitaQL) or `"queryTelemetry": { "plan": true }` (REST), and in GraphQL by the argument
+`queryTelemetry(requirements: { plan: true })` ([evitaDB#2135](https://github.com/FgForrest/evitaDB/issues/2135)).
+Selecting `plan` without the argument returns `null` plans. The supported-server floor in `.evitadbrc` is
+therefore at least that version (see [evitaDB server — versioning](../evitadb-server.md#versioning)). An older server
+still answers the plain `queryTelemetry()` with phases and timings only (no self time, metrics or plan) and rejects
+`queryTelemetry(plan())` as a syntax error. The pre-release level form `queryTelemetry(PLAN)` / `"PLAN"` sent by
+evitaLab 2026.8 is refused by 2026.3. The server does not vary the telemetry response by the `clientVersion` header.
 
 `VisualiserTypeType.QueryTelemetry` is offered when the result carries telemetry: the evitaQL analyzer checks
 `extraResults.queryTelemetry` of the internal `EvitaResponse`, the GraphQL analyzer checks that
@@ -143,9 +146,9 @@ Narrow with `instanceof`. `ResultVisualiser.vue` passes the parse result to `Que
   its root hash equals any node hash of the executed plan. A missing hash on either side means *winner unknown* (`hashUnknown`), never
   "lost". The winner's plan action opens `OVERALL.plan` — its candidate plan is the same formula instance. The
   `Selected index: …` argument is never parsed.
-- **Plan not recorded:** `planNotRecorded` holds only when the profile was taken with `PLAN` (`OVERALL.plan` or any
+- **Plan not recorded:** `planNotRecorded` holds only when the profile was taken with `plan()` (`OVERALL.plan` or any
   step carries a plan) and an eligible alternative of a *nested* `PLANNING_FILTER` has no plan — evitaDB does not
-  record those. A profile without `PLAN` and the top-level selection never get the disabled plan button; an
+  record those. A profile without `plan()` and the top-level selection never get the disabled plan button; an
   alternative without a plan there simply has no plan action.
 - **Phase share** (`TelemetryPhaseShare`) is computed from specific nodes, never by summing prefixes: planning = the
   root's planning children, fetching = fetching steps directly under the root or under its execution children,

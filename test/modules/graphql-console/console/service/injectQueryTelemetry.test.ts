@@ -7,7 +7,8 @@ import {
 } from '@/modules/console/exception/QueryTelemetryInjectionError'
 
 const telemetrySelection: string =
-    'queryTelemetry { level operation start spentTime selfTime arguments stepsCount startedAt ' +
+    'queryTelemetry(requirements: { plan: true }) { ' +
+    'level operation start spentTime selfTime arguments stepsCount startedAt ' +
     'metrics { estimatedCardinality actualCardinality estimatedCost actualCost recordsReturned ioFetchCount ' +
     'ioFetchedSizeBytes prefetched } ' +
     'plan { level id refTo hash description estimatedCost actualCost resultCount childrenCount } }'
@@ -51,6 +52,7 @@ describe('GraphQL query telemetry injector', () => {
             )
             const telemetry: FieldNode | undefined = telemetryOf(injected, 'queryProduct')
             expect(telemetry).toBeDefined()
+            expect(telemetry!.arguments!.map(it => print(it))).toEqual(['requirements: {plan: true}'])
             expect(childFields(telemetry).map(it => it.name.value)).toEqual([
                 'level', 'operation', 'start', 'spentTime', 'selfTime', 'arguments', 'stepsCount', 'startedAt', 'metrics', 'plan'
             ])
@@ -101,6 +103,22 @@ describe('GraphQL query telemetry injector', () => {
         const query: string =
             '# my query\n{ queryProduct { recordPage { data { primaryKey } } extraResults { queryTelemetry { level operation spentTime } } } }'
         expect(injectQueryTelemetry(query)).toBe(query)
+    })
+
+    test('Should leave a query requesting telemetry without the plan unchanged', () => {
+        const query: string =
+            '{ queryProduct { extraResults { queryTelemetry(requirements: {plan: false}) { level operation spentTime plan { id } } } } }'
+        expect(injectQueryTelemetry(query)).toBe(query)
+    })
+
+    test('Should leave a query selecting telemetry under an alias unchanged', () => {
+        const aliasedTelemetry: string =
+            '{ queryProduct { extraResults { profile: queryTelemetry { level operation spentTime } } } }'
+        expect(injectQueryTelemetry(aliasedTelemetry)).toBe(aliasedTelemetry)
+
+        const aliasedExtraResults: string =
+            '{ queryProduct { extra: extraResults { queryTelemetry { level operation spentTime } } } }'
+        expect(injectQueryTelemetry(aliasedExtraResults)).toBe(aliasedExtraResults)
     })
 
     test('Should be idempotent', () => {

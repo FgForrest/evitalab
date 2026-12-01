@@ -31,7 +31,7 @@ type ExecutedPlanHashes = {
      */
     readonly all: ReadonlySet<bigint>
     /**
-     * The profile was taken with `PLAN`: the root or any step carries a formula plan.
+     * The profile was taken with `plan()`: the root or any step carries a formula plan.
      */
     readonly profiledWithPlan: boolean
 }
@@ -121,7 +121,7 @@ function visualiseStep(source: QueryTelemetry,
             winner,
             source.plan != undefined && (source.plan.hash == undefined || hashes.root == undefined),
             siblingWon && !winner,
-            // only a profile taken with PLAN can miss a plan, and evitaDB omits it for nested selections only
+            // only a profile taken with plan() can miss a plan, and evitaDB omits it for nested selections only
             hashes.profiledWithPlan && eligible && !topLevelSelection && source.plan == undefined
         )
         if (winner) {

@@ -28,9 +28,9 @@ export class TelemetryAlternativeVerdict {
      */
     readonly outranked: boolean
     /**
-     * The profile was taken with `PLAN` and the alternative of a nested `PLANNING_FILTER` is eligible but carries no
+     * The profile was taken with `plan()` and the alternative of a nested `PLANNING_FILTER` is eligible but carries no
      * plan - the engine does not record plans of nested entity-having queries. Always `false` for a profile without
-     * `PLAN` and for the top-level selection.
+     * `plan()` and for the top-level selection.
      */
     readonly planNotRecorded: boolean
 

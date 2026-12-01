@@ -137,13 +137,15 @@ GraphQL counterpart for each abstract parser: `GraphQLResultAnalyzer`,
 
 GraphQL returns the telemetry as a **flat pre-order list** of steps with a `level` (root = 1), and each
 step's `plan` as a flat pre-order list with `level` and `childrenCount`; `GraphQLQueryTelemetryResultParser`
-rebuilds both trees with a stack. `Long` fields arrive as JSON strings and become `bigint`. There is no
-argument for the plan — **selecting `plan { … }` is the opt-in** — and a bare `queryTelemetry` without a
-sub-selection is invalid. The full selection the parser reads:
+rebuilds both trees with a stack. `Long` fields arrive as JSON strings and become `bigint`. The plan is
+requested by the **`requirements` argument** (`queryTelemetry(requirements: { plan: true })`, typed from the
+`QUERY_TELEMETRY` constraint domain, [evitaDB#2135](https://github.com/FgForrest/evitaDB/issues/2135)); selecting
+`plan { … }` without it returns `plan: null` on every step, which the parser treats as a profile without a plan.
+A bare `queryTelemetry` without a sub-selection is invalid. The full selection the parser reads:
 
 ```graphql
 extraResults {
-  queryTelemetry {
+  queryTelemetry(requirements: { plan: true }) {
     level operation spentTime          # required
     start selfTime arguments startedAt # optional
     metrics {
@@ -186,15 +188,19 @@ a plain run.
 
 - Every **top-level field of every operation whose name starts with `query`** (the `query<EntityType>`
   fields, which own `extraResults`) gets the complete selection from
-  [above](#query-telemetry-selection) (plus `stepsCount`) in its `extraResults`; `extraResults { … }` is
-  added when missing. `get*` / `list*` fields are left alone.
-- Only the **response keys** `extraResults` and `queryTelemetry` count, because that is where the analyzer
-  and the parser look: an aliased `extra: extraResults { … }` is left as is and an unaliased `extraResults`
-  is added next to it.
-- A `query*` field that already selects `queryTelemetry` (with any sub-selection) is left alone; when no
-  field needed a change the **original text** is returned, so the injection is idempotent. Otherwise the
-  document is re-printed — comments and formatting of the *sent copy* are lost, the editor keeps them.
-- Fragments are not inspected; a duplicate selection through a fragment is still valid GraphQL.
+  [above](#query-telemetry-selection) (plus `stepsCount`), including `requirements: { plan: true }`, in its
+  `extraResults`; `extraResults { … }` is added when missing. `get*` / `list*` fields are left alone.
+- The telemetry is injected under the **response keys** `extraResults` and `queryTelemetry`, because that is
+  where the analyzer and the parser look: an aliased `extra: extraResults { … }` without the telemetry is
+  left as is and an unaliased `extraResults` is added next to it.
+- A `query*` field that already selects `queryTelemetry` — with any arguments or sub-selection, under any
+  alias, in any (aliased) `extraResults` — is left alone. The server computes one profile per query and
+  refuses occurrences of the field with different arguments, so the parts the user chose (including none,
+  i.e. no plan) win, as in the evitaQL and REST consoles. An aliased selection is therefore not visualised.
+  When no field needed a change the **original text** is returned, so the injection is idempotent. Otherwise
+  the document is re-printed — comments and formatting of the *sent copy* are lost, the editor keeps them.
+- Fragments are not inspected. A `queryTelemetry` selected only through a fragment gets the injected one
+  next to it; unless the fragment uses the same `requirements`, the server refuses the query.
 - An unparseable document throws `QueryTelemetryInjectionError` (reason `Unparseable`), a document without
   any `query*` field throws it with reason `NoTarget`. The console shows a `toaster.warning` (two messages,
   one per reason) and runs the original query.
