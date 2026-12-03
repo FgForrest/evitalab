@@ -15,18 +15,20 @@ const commentNodeName: string = 'Comment'
 
 const requireConstraintName: string = 'require'
 const queryTelemetryConstraintName: string = 'queryTelemetry'
-const queryTelemetryConstraint: string = 'queryTelemetry(PLAN)'
+const queryTelemetryConstraint: string = 'queryTelemetry(plan())'
 
 /**
- * Adds the `queryTelemetry(PLAN)` requirement to an evitaQL query so that the server returns the query telemetry
+ * Adds the `queryTelemetry(plan())` requirement to an evitaQL query so that the server returns the query telemetry
  * including the formula plans.
  *
  * The requirement is spliced into the original text right after the last argument of the target constraint, so
  * the user's formatting and comments survive:
  *
- * - an existing `require(...)` gets `, queryTelemetry(PLAN)` (an empty `require()` gets it without the comma),
- * - a query without `require` gets `, require(queryTelemetry(PLAN))`,
- * - a query already requesting `queryTelemetry` is returned unchanged.
+ * - an existing `require(...)` gets `, queryTelemetry(plan())` (an empty `require()` gets it without the comma),
+ * - a query without `require` gets `, require(queryTelemetry(plan()))`,
+ * - a query already requesting `queryTelemetry` is returned unchanged — even when the rest of it does not parse,
+ *   because the grammar may not know every part the server accepts inside `queryTelemetry` and the server
+ *   validates the query anyway.
  *
  * @param query evitaQL query as written by the user
  * @return query requesting the telemetry
@@ -34,39 +36,39 @@ const queryTelemetryConstraint: string = 'queryTelemetry(PLAN)'
  */
 export function injectQueryTelemetry(query: string): string {
     const tree: Tree = evitaQLQueryLanguage.parser.parse(query)
+    const queryNode: SyntaxNode | null = tree.topNode.getChild(queryNodeName)
+    const queryBody: SyntaxNode | null = queryNode?.getChild(queryBodyNodeName) ?? null
+    const requireConstraint: SyntaxNode | undefined = queryBody == undefined
+        ? undefined
+        : argumentsOf(queryBody).find(arg => constraintNameOf(arg, query) === requireConstraintName)
+    const requireBody: SyntaxNode | null = requireConstraint?.getChild(constraintBodyNodeName) ?? null
+
+    const telemetryRequested: boolean = requireBody != undefined && argumentsOf(requireBody)
+        .some(arg => constraintNameOf(arg, query) === queryTelemetryConstraintName)
+    if (telemetryRequested) {
+        return query
+    }
+
     if (containsErrorNode(tree)) {
         throw new QueryTelemetryInjectionError(
             QueryTelemetryInjectionFailureReason.Unparseable,
             'the query is not a valid evitaQL query'
         )
     }
-
-    const queryNode: SyntaxNode | null = tree.topNode.getChild(queryNodeName)
-    const queryBody: SyntaxNode | null = queryNode?.getChild(queryBodyNodeName) ?? null
     if (queryBody == undefined) {
         throw new QueryTelemetryInjectionError(
             QueryTelemetryInjectionFailureReason.Unparseable,
             'the document contains no evitaQL query'
         )
     }
-
-    const requireConstraint: SyntaxNode | undefined = argumentsOf(queryBody)
-        .find(arg => constraintNameOf(arg, query) === requireConstraintName)
     if (requireConstraint == undefined) {
         return insertArgument(query, queryBody, `require(${queryTelemetryConstraint})`)
     }
-
-    const requireBody: SyntaxNode | null = requireConstraint.getChild(constraintBodyNodeName)
     if (requireBody == undefined) {
         throw new QueryTelemetryInjectionError(
             QueryTelemetryInjectionFailureReason.Unparseable,
             'the require constraint has no argument list'
         )
-    }
-    const telemetryRequested: boolean = argumentsOf(requireBody)
-        .some(arg => constraintNameOf(arg, query) === queryTelemetryConstraintName)
-    if (telemetryRequested) {
-        return query
     }
     return insertArgument(query, requireBody, queryTelemetryConstraint)
 }

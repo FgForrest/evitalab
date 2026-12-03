@@ -1356,7 +1356,7 @@
       },
       "help": {
         "total": "Total time of the query. Expect a run-to-run spread of tens of percent; compare profiles taken under the same conditions only.",
-        "planChip": "The profile was taken with `PLAN`, so its timings are not comparable with a run without the plan.",
+        "planChip": "The profile was taken with the formula plan (`plan()`), so its timings are not comparable with a run without it.",
         "notSelected": "These optional fields were not selected in the query, so the affected values are shown as unknown.",
         "metrics": "Measurements recorded on the root step only.",
         "cardinality": "Number of records the planner expected to match versus the number that actually matched. A verdict appears when they differ tenfold or more.",

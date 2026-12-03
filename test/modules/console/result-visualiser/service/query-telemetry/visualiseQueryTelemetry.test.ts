@@ -133,7 +133,7 @@ describe('Query telemetry view model', () => {
         expect(visualisedNested?.alternative?.winner).toBe(true)
     })
 
-    test('Should flag no missing plan in a profile taken without PLAN', () => {
+    test('Should flag no missing plan in a profile taken without plan()', () => {
         const nestedAlternative = step(QueryPhase.PlanningFilterAlternative, 52, 2, [], ['Index type: GLOBAL'])
         const nestedFilter = step(QueryPhase.PlanningFilter, 51, 4, [nestedAlternative])
         const root = step(QueryPhase.Overall, 0, 100, [
@@ -152,7 +152,7 @@ describe('Query telemetry view model', () => {
         })
     })
 
-    test('Should flag only a nested alternative without plan in a profile taken with PLAN', () => {
+    test('Should flag only a nested alternative without plan in a profile taken with plan()', () => {
         const executedPlan = formula(0, 'AND', [], { hash: 100n })
         const topLevelWithPlan = step(QueryPhase.PlanningFilterAlternative, 2, 2, [], ['Index type: GLOBAL'], formula(10, 'AND', [], { hash: 100n }))
         const topLevelWithoutPlan = step(QueryPhase.PlanningFilterAlternative, 4, 2, [], ['Index type: REFERENCED'])
