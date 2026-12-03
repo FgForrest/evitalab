@@ -28,7 +28,7 @@ Everything under `console/`:
 |------|--------------|
 | `component/` | The console UI (editor + results), built on [`code-editor`](code-editor.md)'s `VQueryEditor` |
 | `service/EvitaQLConsoleService.ts` | Executes queries through `EvitaClient` |
-| `service/injectQueryTelemetry.ts` | `injectQueryTelemetry(query)` — adds `queryTelemetry(PLAN)` for [Run with telemetry](#run-with-telemetry) |
+| `service/injectQueryTelemetry.ts` | `injectQueryTelemetry(query)` — adds `queryTelemetry(plan())` for [Run with telemetry](#run-with-telemetry) |
 | `model/EvitaQLConsoleDataPointer.ts` | What the tab points at (connection + catalog) |
 | `history/` | `EvitaQLConsoleHistoryKey`, `EvitaQLConsoleHistoryRecord` (`[id, query]`) |
 | `result-visualiser/service/` | The concrete parsers (below) |
@@ -122,7 +122,7 @@ The query telemetry needs no parsing here: the driver already converted the gRPC
 `QueryTelemetry` model (`EvitaResponse.extraResults.queryTelemetry`), which is always complete, so
 `EvitaQLQueryTelemetryResultParser` wraps it in a `ParsedQueryTelemetry` with no missing selections. The
 visualiser type is offered whenever the query contains `queryTelemetry(...)` in its `require` part
-(`queryTelemetry(PLAN)` adds the formula plans) — written by hand or added by
+(`queryTelemetry(plan())` adds the formula plans) — written by hand or added by
 [Run with telemetry](#run-with-telemetry).
 
 The service is `provide`d per console tab under `resultVisualiserServiceInjectionKey`, which is how the
@@ -146,10 +146,18 @@ and splices text into the **original source**, so formatting and `//` comments s
 
 | Query | Result |
 |-------|--------|
-| `require(...)` without `queryTelemetry` | `, queryTelemetry(PLAN)` inserted right after the last argument of `require` (before a trailing comment); an empty `require()` gets `queryTelemetry(PLAN)` without the comma |
-| no `require` | `, require(queryTelemetry(PLAN))` inserted after the last argument of the query |
-| `require` already contains `queryTelemetry(...)` (any level) | returned unchanged — the injection is idempotent and never overrides the user's level |
+| `require(...)` without `queryTelemetry` | `, queryTelemetry(plan())` inserted right after the last argument of `require` (before a trailing comment); an empty `require()` gets `queryTelemetry(plan())` without the comma |
+| no `require` | `, require(queryTelemetry(plan()))` inserted after the last argument of the query |
+| `require` already contains `queryTelemetry(...)` (with or without parts) | returned unchanged — the injection is idempotent and never overrides the parts the user chose. This check runs **before** the syntax check, so it also holds when the rest of the query does not parse (see below); such a query reaches the server unwarned, exactly as with a plain run |
 | syntax errors (error nodes in the tree) or no query at all | throws `QueryTelemetryInjectionError` (reason `Unparseable`) |
+
+The grammar of `@lukashornych/codemirror-lang-evitaql` (1.5.x) only accepts the constraint names it was built
+with, and it does not know the telemetry part `plan()` that evitaDB 2026.3 introduced
+([evitaDB#2135](https://github.com/FgForrest/evitaDB/issues/2135)). Until a release of the package knows it, a
+hand-written `queryTelemetry(plan())` is shown as a syntax error in the editor and prettify refuses the query.
+The server accepts it, and the injector leaves such a query alone because the `queryTelemetry` constraint is
+still recognized around the unknown part. The query the injector produces is sent without being re-parsed, so
+**Run with telemetry** is not affected.
 
 The error class lives in [`console`](console.md#run-with-telemetry) and is shared with the GraphQL injector.
 The console catches it, shows `toaster.warning` ("query could not be parsed, running it without

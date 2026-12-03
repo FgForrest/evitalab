@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Overview tab of the query telemetry visualiser: the total with the start instant, the `PLAN` chip and the result
+ * Overview tab of the query telemetry visualiser: the total with the start instant, the plan chip and the result
  * summary of the root metrics, the phase share bar with its legend, the flamegraph of all steps and the query metrics recorded on the root.
  */
 import { computed } from 'vue'

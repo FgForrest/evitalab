@@ -24,7 +24,7 @@ import { QueryPhase } from '@/modules/database-driver/request-response/data/Quer
 
 /**
  * Real responses of a local evitaDB (demo dataset), trimmed: a `Product` query with hierarchy, facet summary, price
- * and attribute histograms and `queryTelemetry: PLAN`; a query with a reference summary; a `Category` query with the
+ * and attribute histograms and `queryTelemetry` with the plan; a query with a reference summary; a `Category` query with the
  * self hierarchy and its statistics.
  */
 

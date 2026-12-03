@@ -52,7 +52,7 @@ export class VisualisedQueryTelemetry {
     }
 
     /**
-     * Whether any step carries a formula plan, i.e. the profile was taken with `queryTelemetry(PLAN)`.
+     * Whether any step carries a formula plan, i.e. the profile was taken with `queryTelemetry(plan())`.
      */
     get hasPlan(): boolean {
         return this.steps.some(it => it.plan != undefined)
