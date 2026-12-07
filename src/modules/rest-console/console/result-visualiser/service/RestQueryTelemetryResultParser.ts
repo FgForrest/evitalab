@@ -26,9 +26,10 @@ const requiredStepFields: readonly string[] = ['operation', 'spentTime']
  * each step's formula plan as a nested tree (`children[]`). The shape is fixed — there is no selection set — so
  * {@link ParsedQueryTelemetry.missingSelections} is always empty.
  *
- * `Long` values arrive as JSON numbers; the response must be parsed bigint-safely (see `parseRestResultJson`),
- * otherwise a plan `hash` above 2^53 is rounded and the winner rule of the visualiser compares wrong values.
- * Numbers and `bigint`s are both accepted here.
+ * `Long` values arrive as JSON strings and properties without a value are left out. 2026.3 canary builds before
+ * evitaDB #2178 sent `Long` values as JSON numbers and absent values as `null`; both shapes are accepted. For the
+ * numeric shape the response must be parsed bigint-safely (see `parseRestResultJson`), otherwise a plan `hash` above
+ * 2^53 is rounded and the winner rule of the visualiser compares wrong values.
  */
 export class RestQueryTelemetryResultParser implements QueryTelemetryResultParser {
 
@@ -117,8 +118,8 @@ export class RestQueryTelemetryResultParser implements QueryTelemetryResultParse
     }
 
     /**
-     * Accepts a JSON number, a `bigint` (unsafe integers of the bigint-safe parse) and a numeric string (the type
-     * the specification declares for some of the fields).
+     * Accepts a numeric string (the current shape), a JSON number and a `bigint` (unsafe integers of the bigint-safe
+     * parse of the pre-#2178 numeric shape).
      */
     private toBigInt(value: unknown): bigint | undefined {
         if (value == undefined) {

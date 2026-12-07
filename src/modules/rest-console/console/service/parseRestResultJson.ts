@@ -3,9 +3,10 @@ import { isInteger, isLosslessNumber, isSafeNumber, parse, stringify } from 'los
 /**
  * Parses a REST response body for visualisation without losing precision of large integers.
  *
- * evitaDB REST sends `Long` values as JSON numbers (e.g. the formula plan `hash`), which a plain `JSON.parse` would
- * silently round. Integers that do not fit into a JS number exactly become `bigint`, every other number stays a
- * plain `number`, so consumers only need to care about `bigint` where long values are expected.
+ * evitaDB REST sends `Long` values as JSON strings, but 2026.3 canary builds before evitaDB #2178 sent them as JSON
+ * numbers (e.g. the formula plan `hash`), which a plain `JSON.parse` would silently round. Integers that do not fit
+ * into a JS number exactly become `bigint`, every other number stays a plain `number`, strings stay strings, so
+ * consumers expecting a long value need to accept a `string`, a `bigint` and a `number`.
  *
  * The raw result view keeps showing the original text — this parse is used only by the visualisers.
  *

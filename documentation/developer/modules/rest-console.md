@@ -225,9 +225,13 @@ from which `RestResultAnalyzer` derives the entity schema (PascalCase name varia
 (no query selector).
 
 The visualiser value converts the numbers bigint-safely (as `parseRestResultJson` does): integers above 2^53 become
-`bigint`, every other number becomes a `number`. That matters for the query telemetry — REST sends `Long`
-values as JSON numbers (the specification declares some of them as `string/int64`), and the winner rule of the
-telemetry visualiser compares plan `hash`es, which a plain `JSON.parse` rounds.
+`bigint`, every other number becomes a `number`. evitaDB REST sends every `Long` as a JSON string (like GraphQL),
+and the query telemetry leaves out properties without a value instead of sending `null`. 2026.3 canary builds before evitaDB #2178 sent
+the query telemetry `Long`s (`start`, `spentTime`, `selfTime`, the metrics, the plan `hash` and costs) as JSON
+numbers and absent values as `null`. The telemetry parser accepts both shapes, and the bigint-safe parse keeps the
+numeric shape exact — the winner rule of the telemetry visualiser compares plan `hash`es, which a plain `JSON.parse`
+rounds. The fixture `query-telemetry-long-as-string-response.json` covers the string shape (not captured, but derived from
+the telemetry of `query-response.json`, which covers the numeric one, by the rules of #2178).
 
 Response shapes (fixed, there is no selection set — captured fixtures under `test/modules/rest-console/fixtures/`):
 

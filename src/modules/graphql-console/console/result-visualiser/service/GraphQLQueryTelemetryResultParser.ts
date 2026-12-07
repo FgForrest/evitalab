@@ -261,7 +261,7 @@ export class GraphQLQueryTelemetryResultParser implements QueryTelemetryResultPa
     }
 
     /**
-     * GraphQL `Long` arrives as a JSON string; a JSON number is accepted too (REST-style payloads).
+     * GraphQL `Long` arrives as a JSON string; a JSON number is accepted too.
      */
     private toBigInt(value: unknown): bigint | undefined {
         if (value == undefined) {

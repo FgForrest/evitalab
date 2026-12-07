@@ -21,11 +21,16 @@ import type { QueryTelemetryParseResult } from '@/modules/console/result-visuali
 import { visualiseQueryTelemetry } from '@/modules/console/result-visualiser/service/query-telemetry/visualiseQueryTelemetry'
 import type { VisualisedQueryTelemetry } from '@/modules/console/result-visualiser/model/query-telemetry/VisualisedQueryTelemetry'
 import { QueryPhase } from '@/modules/database-driver/request-response/data/QueryPhase'
+import type { FormulaPlan } from '@/modules/database-driver/request-response/data/FormulaPlan'
 
 /**
  * Real responses of a local evitaDB (demo dataset), trimmed: a `Product` query with hierarchy, facet summary, price
  * and attribute histograms and `queryTelemetry` with the plan; a query with a reference summary; a `Category` query with the
  * self hierarchy and its statistics.
+ *
+ * Their `queryTelemetry` is in the shape of 2026.3 canary builds before evitaDB #2178: `Long` values as JSON numbers and
+ * absent values as `null`. `query-telemetry-long-as-string-response.json` is not captured: it is that telemetry
+ * converted to the current shape by the rules of evitaDB #2178 - every `Long` a JSON string, absent values left out.
  */
 
 function fixture(name: string): string {
@@ -36,6 +41,8 @@ const queryResponseText: string = fixture('query-response.json')
 const queryResponse: unknown = parseRestResultJson(queryResponseText)
 const referenceSummaryResponse: unknown = parseRestResultJson(fixture('reference-summary-response.json'))
 const selfHierarchyResponse: unknown = parseRestResultJson(fixture('self-hierarchy-response.json'))
+const longAsStringTelemetryResponseText: string = fixture('query-telemetry-long-as-string-response.json')
+const longAsStringTelemetryResponse: unknown = parseRestResultJson(longAsStringTelemetryResponseText)
 
 function variants(name: string): ImmutableMap<NamingConvention, string> {
     return ImmutableMap([[NamingConvention.CamelCase, name], [NamingConvention.PascalCase, name.charAt(0).toUpperCase() + name.substring(1)]])
@@ -209,5 +216,73 @@ describe('REST query telemetry parser', () => {
 
     test('Should ignore results without telemetry', () => {
         expect(parse(referenceSummaryResponse)).toBeUndefined()
+    })
+})
+
+describe('REST query telemetry parser with Long values as strings', () => {
+    const parse = (response: unknown): ParsedQueryTelemetry =>
+        new RestQueryTelemetryResultParser().parse(response) as ParsedQueryTelemetry
+    const findPlan = (plan: FormulaPlan | undefined, hash: bigint): FormulaPlan | undefined => {
+        if (plan == undefined || plan.hash === hash) {
+            return plan
+        }
+        for (const child of plan.children) {
+            const found: FormulaPlan | undefined = findPlan(child, hash)
+            if (found != undefined) {
+                return found
+            }
+        }
+        return undefined
+    }
+
+    test('Should read Long values sent as strings exactly', () => {
+        expect(longAsStringTelemetryResponseText).toContain('"hash": "-1670645581396870523"')
+        const result = parse(longAsStringTelemetryResponse)
+        expect(result).toBeInstanceOf(ParsedQueryTelemetry)
+        const telemetry = result.telemetry
+        expect(telemetry.start).toBe(0n)
+        expect(telemetry.spentTime).toBe(172225458n)
+        expect(telemetry.selfTime).toBe(3349041n)
+        expect(telemetry.metrics?.estimatedCardinality).toBe(269n)
+        expect(telemetry.metrics?.actualCardinality).toBe(269n)
+        expect(telemetry.metrics?.estimatedCost).toBe(880959n)
+        expect(telemetry.metrics?.actualCost).toBe(8124n)
+        expect(telemetry.metrics?.recordsReturned).toBe(2n)
+        expect(telemetry.metrics?.ioFetchCount).toBe(1325n)
+        expect(telemetry.metrics?.ioFetchedSizeBytes).toBe(1584040n)
+        expect(telemetry.metrics?.prefetched).toBe(true)
+        expect(telemetry.plan?.hash).toBe(-1670645581396870523n)
+        expect(telemetry.plan?.estimatedCost).toBe(880959n)
+        expect(telemetry.plan?.actualCost).toBe(8124n)
+        expect(telemetry.plan?.resultCount).toBe(269)
+        expect(telemetry.steps.map(step => step.start).toArray()).toEqual([2794458n, 77786541n])
+    })
+
+    test('Should treat left out properties as missing', () => {
+        const telemetry = parse(longAsStringTelemetryResponse).telemetry
+        const planning = telemetry.steps.get(0)
+        expect(planning?.startedAt).toBeUndefined()
+        expect(planning?.metrics).toBeUndefined()
+        expect(planning?.plan).toBeUndefined()
+
+        const uncomputed = findPlan(telemetry.plan, -6273702096601486230n)
+        expect(uncomputed).toBeDefined()
+        expect(uncomputed?.refTo).toBeUndefined()
+        expect(uncomputed?.actualCost).toBeUndefined()
+        expect(uncomputed?.resultCount).toBeUndefined()
+        expect(uncomputed?.estimatedCost).toBe(877731n)
+    })
+
+    test('Should parse to the same telemetry as Long values sent as numbers', () => {
+        expect(parse(longAsStringTelemetryResponse).telemetry).toEqual(parse(queryResponse).telemetry)
+    })
+
+    test('Should recognize the winning index-selection alternative by its plan hash', () => {
+        const visualised: VisualisedQueryTelemetry = visualiseQueryTelemetry(parse(longAsStringTelemetryResponse))
+        const verdicts = visualised.steps
+            .map(step => step.alternative)
+            .filter(verdict => verdict != undefined && verdict.eligible)
+        expect(verdicts.some(verdict => verdict?.winner === true)).toBe(true)
+        expect(verdicts.some(verdict => verdict?.hashUnknown === true)).toBe(false)
     })
 })

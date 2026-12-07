@@ -26,4 +26,10 @@ describe('REST result parsed once for both views', () => {
         expect(parsed.prettyText).toBe('{\n  "min": 1.50,\n  "hash": -1670645581396870523,\n  "count": 3\n}')
         expect(parsed.value).toEqual({ min: 1.5, hash: -1670645581396870523n, count: 3 })
     })
+
+    test('Should keep Long values sent as strings as strings in both views', () => {
+        const parsed = parseRestResult('{"hash":"-1670645581396870523","spentTime":"172225458"}')
+        expect(parsed.prettyText).toBe('{\n  "hash": "-1670645581396870523",\n  "spentTime": "172225458"\n}')
+        expect(parsed.value).toEqual({ hash: '-1670645581396870523', spentTime: '172225458' })
+    })
 })
