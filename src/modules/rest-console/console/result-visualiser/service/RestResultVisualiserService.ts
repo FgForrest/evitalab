@@ -25,7 +25,8 @@ export function useRestResultVisualiserService(): RestResultVisualiserService {
 
 /**
  * {@link ResultVisualiserService} implementation for the REST API. Bundles all REST-specific analyzer and parsers.
- * The visualised result must be parsed bigint-safely (`parseRestResultJson`).
+ * The visualised result must be parsed bigint-safely (`parseRestResultJson`), because pre-#2178 evitaDB builds send
+ * `Long` values as JSON numbers.
  */
 export class RestResultVisualiserService implements ResultVisualiserService {
     readonly resultAnalyzer: ResultAnalyzer<unknown>
